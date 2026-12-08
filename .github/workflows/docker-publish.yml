@@ -36,8 +36,6 @@ jobs:
           images: ${{ secrets.DOCKERHUB_USERNAME }}/logabo-images
           tags: |
             type=raw,value=${{ matrix.service }}
-            type=ref,event=tag,prefix=${{ matrix.service }}-
-            type=sha,prefix=${{ matrix.service }}-
       - uses: docker/build-push-action@v6
         with:
           context: .
