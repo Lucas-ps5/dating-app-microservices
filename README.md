@@ -110,6 +110,71 @@ $ npm run test:cov
 
 ## Deployment
 
+### Run the full backend with Docker
+
+Docker Compose builds six service images from the root `Dockerfile`. Nginx
+routes HTTP traffic to the API gateway on port 80; the databases, Redis, Kafka,
+Keycloak, and object storage are available to the apps over the private
+`hmeet-network` bridge network.
+
+1. Install Docker Desktop (or Docker Engine with the Compose plugin), then run:
+
+   ```bash
+   docker compose up --build -d
+   docker compose ps
+   ```
+
+2. Open `http://localhost/api` for the API and
+   `http://localhost/api/docs` for Swagger. Keycloak remains at
+   `http://localhost:8080`; Kafka UI is at `http://localhost:8090`.
+
+3. Follow [KEYCLOAK_SETUP.md](./KEYCLOAK_SETUP.md) to configure the realm and
+   client. For local tokens, the configured token issuer must match
+   `JWT_ISSUER` (defaults to `http://localhost:8080/realms/hmeet`). The services
+   use `KEYCLOAK_INTERNAL_URL=http://keycloak:8080` to reach Keycloak over the
+   Compose network. Set the client secret and any encryption keys in your
+   untracked root `.env`; Compose reads it automatically. The defaults in the
+   Compose file are for local development only.
+
+Useful commands:
+
+```bash
+docker compose logs -f api-gateway users-service
+docker compose down                 # stop containers, keep database volumes
+docker compose down --volumes       # remove containers and local data
+```
+
+`HTTP_PORT` can change the local Nginx port, for example `HTTP_PORT=8081`.
+The underlying databases and supporting tools also publish their development
+ports as configured in `docker-compose.yml`.
+
+### Publish images to Docker Hub
+
+Create a Docker Hub access token, then add these repository secrets in GitHub
+under **Settings → Secrets and variables → Actions**:
+
+- `DOCKERHUB_USERNAME`: your Docker Hub account name
+- `DOCKERHUB_TOKEN`: the access token
+
+The workflow in `.github/workflows/docker-publish.yml` builds and publishes
+one service tag in the `logabo/logabo-images` repository when you push to
+`main`, push a `v*` tag, or start it manually from the Actions tab. The tags
+are `api-gateway`, `users-service`, `chat-service`, `matches-service`,
+`media-service`, and `notifications-service`; version and commit tags are
+also published.
+
+To run the published images on a server, set deployment-specific environment
+values in the server's untracked `.env`, then run:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+Use strong unique passwords and production Keycloak, CORS, JWT issuer, and
+object-storage settings on the server. Keep `.env` out of source control and
+do not reuse the local development credentials.
+
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
 
 ## Environment Variables

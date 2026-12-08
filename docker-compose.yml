@@ -261,6 +261,195 @@ services:
       retries: 5
       start_period: 10s
 
+  api-gateway:
+    image: logabo/logabo-images:api-gateway
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_NAME: api-gateway
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3000
+      KEYCLOAK_AUTH_SERVER_URL: ${KEYCLOAK_INTERNAL_URL:-http://keycloak:8080}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-hmeet}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-hmeet-backend}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-local-development-only}
+      JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080/realms/hmeet}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-hmeet-backend}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000,http://localhost:4200,http://localhost:5173}
+      USERS_SERVICE_URL: http://users-service:3001/api
+      CHAT_SERVICE_URL: http://chat-service:3002/api
+      MEDIA_SERVICE_URL: http://media-service:3003/api
+      MATCHES_SERVICE_URL: http://matches-service:3004/api
+      NOTIFICATIONS_SERVICE_URL: http://notifications-service:3005/api
+    depends_on:
+      - users-service
+      - chat-service
+      - media-service
+      - matches-service
+      - notifications-service
+    networks: [hmeet-network]
+
+  users-service:
+    image: logabo/logabo-images:users-service
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_NAME: users-service
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3001
+      USERS_DB_HOST: users-db
+      USERS_DB_PORT: 5432
+      USERS_DB_USER: ${USERS_DB_USER:-hmeet_users}
+      USERS_DB_PASSWORD: ${USERS_DB_PASSWORD:-hmeet_users_password}
+      USERS_DB_NAME: ${USERS_DB_NAME:-hmeet_users}
+      KAFKA_BROKERS: kafka:9092
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      KEYCLOAK_AUTH_SERVER_URL: ${KEYCLOAK_INTERNAL_URL:-http://keycloak:8080}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-hmeet}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-hmeet-backend}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-local-development-only}
+      KEYCLOAK_URL: ${KEYCLOAK_INTERNAL_URL:-http://keycloak:8080}
+      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080/realms/hmeet}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-hmeet-backend}
+    depends_on:
+      users-db: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    networks: [hmeet-network]
+
+  chat-service:
+    image: logabo/logabo-images:chat-service
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_NAME: chat-service
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3002
+      CHAT_DB_HOST: chat-db
+      CHAT_DB_PORT: 5432
+      CHAT_DB_USER: ${CHAT_DB_USER:-hmeet_chat}
+      CHAT_DB_PASSWORD: ${CHAT_DB_PASSWORD:-hmeet_chat_password}
+      CHAT_DB_NAME: ${CHAT_DB_NAME:-hmeet_chat}
+      KAFKA_BROKERS: kafka:9092
+      KEYCLOAK_AUTH_SERVER_URL: ${KEYCLOAK_INTERNAL_URL:-http://keycloak:8080}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-hmeet}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-hmeet-backend}
+      JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080/realms/hmeet}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-hmeet-backend}
+    depends_on:
+      chat-db: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    networks: [hmeet-network]
+
+  matches-service:
+    image: logabo/logabo-images:matches-service
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_NAME: matches-service
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3004
+      MATCHES_DB_HOST: matches-db
+      MATCHES_DB_PORT: 5432
+      MATCHES_DB_USER: ${MATCHES_DB_USER:-hmeet_matches}
+      MATCHES_DB_PASSWORD: ${MATCHES_DB_PASSWORD:-hmeet_matches_password}
+      MATCHES_DB_NAME: ${MATCHES_DB_NAME:-hmeet_matches}
+      KAFKA_BROKERS: kafka:9092
+      KEYCLOAK_AUTH_SERVER_URL: ${KEYCLOAK_INTERNAL_URL:-http://keycloak:8080}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-hmeet}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-hmeet-backend}
+      JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080/realms/hmeet}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-hmeet-backend}
+    depends_on:
+      matches-db: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    networks: [hmeet-network]
+
+  media-service:
+    image: logabo/logabo-images:media-service
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_NAME: media-service
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3003
+      DB_HOST: media-db
+      DB_PORT: 5432
+      DB_USER: ${MEDIA_DB_USER:-hmeet_media}
+      DB_PASSWORD: ${MEDIA_DB_PASSWORD:-hmeet_media_password}
+      DB_NAME: ${MEDIA_DB_NAME:-hmeet_media}
+      KAFKA_BROKERS: kafka:9092
+      API_GATEWAY_PUBLIC_URL: ${API_GATEWAY_PUBLIC_URL:-http://localhost}
+      OBJECT_STORAGE_ENDPOINT: object-storage
+      OBJECT_STORAGE_PORT: 9000
+      OBJECT_STORAGE_ACCESS_KEY: ${OBJECT_STORAGE_ACCESS_KEY:-minioadmin}
+      OBJECT_STORAGE_SECRET_KEY: ${OBJECT_STORAGE_SECRET_KEY:-minioadmin}
+      OBJECT_STORAGE_PUBLIC_URL: ${OBJECT_STORAGE_PUBLIC_URL:-http://localhost:9000}
+      KEYCLOAK_AUTH_SERVER_URL: ${KEYCLOAK_INTERNAL_URL:-http://keycloak:8080}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-hmeet}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-hmeet-backend}
+      JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080/realms/hmeet}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-hmeet-backend}
+    depends_on:
+      media-db: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      object-storage: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    networks: [hmeet-network]
+
+  notifications-service:
+    image: logabo/logabo-images:notifications-service
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_NAME: notifications-service
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3005
+      NOTIFICATIONS_DB_HOST: notifications-db
+      NOTIFICATIONS_DB_PORT: 5432
+      NOTIFICATIONS_DB_USER: ${NOTIFICATIONS_DB_USER:-hmeet_notifications}
+      NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:-hmeet_notifications_password}
+      NOTIFICATIONS_DB_NAME: ${NOTIFICATIONS_DB_NAME:-hmeet_notifications}
+      KAFKA_BROKERS: kafka:9092
+      KEYCLOAK_AUTH_SERVER_URL: ${KEYCLOAK_INTERNAL_URL:-http://keycloak:8080}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-hmeet}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-hmeet-backend}
+      JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080/realms/hmeet}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-hmeet-backend}
+    depends_on:
+      notifications-db: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    networks: [hmeet-network]
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api-gateway
+    networks: [hmeet-network]
+
 volumes:
   redis_data:
     driver: local
